@@ -4,7 +4,7 @@ import random
 import sys
 import tensorflow as tf
 from tensorflow import keras
-from code_for_paper.utils import (CustomAUROC, CustomAUPRC, CustomTP, CustomF1Score, create_directory,
+from utils import (CustomAUROC, CustomAUPRC, CustomTP, CustomF1Score, create_directory,
                                   setup_logger, evaluate_model)
 import numpy as np
 import logging
@@ -24,11 +24,6 @@ def load_data(data_dir):
 
         x_train_LDL, x_train_HDL = x_train[:, :10, :], x_train[:, 10:, :]
         x_val_LDL, x_val_HDL = x_val[:, :10, :], x_val[:, 10:, :]
-
-        # input_shapes = {
-        #     'ts1': x_train_LDL.shape[1:],
-        #     'ts2': x_train_HDL.shape[1:]
-        # }
 
         x_train_dict = {
             'ts1': x_train_LDL,
@@ -89,9 +84,19 @@ def fine_tune_model(model_path, data_dir, method, output_dir):
     logging.info(f"Number of trainable layers: {sum([layer.trainable for layer in model.layers])}")
     logging.info(f"Trainable layers: {[layer.name for layer in model.layers if layer.trainable]}")
 
+    if args.optimizer.lower() == 'sgd':
+        optimizer = keras.optimizers.SGD(
+            learning_rate=args.learning_rate,
+            momentum=args.momentum,
+        )
+    elif args.optimizer.lower() == 'adam':
+        optimizer = keras.optimizers.Adam(learning_rate=args.learning_rate)
+    else:
+        raise ValueError(f"Unsupported optimizer: {args.optimizer}")
+
     # Compile the model
     model.compile(
-        optimizer=args.optimizer,
+        optimizer=optimizer,
         loss='categorical_crossentropy',
         metrics=['accuracy',
                  keras.metrics.Precision(name='precision', class_id=1),
@@ -109,6 +114,7 @@ def fine_tune_model(model_path, data_dir, method, output_dir):
         min_lr=1e-6,
         verbose=1
     )
+
     checkpoint_path = os.path.join(output_dir, 'best_model.keras')
     best_model_checkpoint = keras.callbacks.ModelCheckpoint(
         filepath=checkpoint_path,
@@ -126,6 +132,7 @@ def fine_tune_model(model_path, data_dir, method, output_dir):
     history = model.fit(
         x_train, y_train,
         validation_data=(x_val, y_val),
+        batch_size=args.batch_size,
         epochs=args.epochs,
         callbacks=callbacks,
     )
@@ -161,19 +168,14 @@ if __name__ == '__main__':
                         help='Model architecture to use'),
     parser.add_argument('--pre_trained_model_path', type=str, required=True,
                         help='Path to the pretrained model (.keras file)')
-    parser.add_argument('--method', type=str, choices=['output_head', 'final_block'],
+    parser.add_argument('--method', type=str, choices=['output_head', 'final_block'], required=True,
                         help='Method for transfer learning: output_head (freeze all layers except the classifier head),'
                              'final_block (freeze all layers except the final block)')
-    parser.add_argument('--learning_rate', type=float, default=0.01, help='Learning rate')
     parser.add_argument('--batch_size', type=int, default=128, help='Batch size')
     parser.add_argument('--epochs', type=int, default=100, help='Number of epochs')
-    parser.add_argument('--pooling', type=str, default='avg', choices=['max', 'average'],
-                        help='Pooling type to use')
-    parser.add_argument('--l2_regularization', type=float, default=0.0,
-                        help='L2 kernel regularization factor')
-    parser.add_argument('--optimizer', type=str, default='adam', help='Optimizer to use')
+    parser.add_argument('--optimizer', type=str, default='adam', choices=['adam', 'sgd'], help='Optimizer to use')
+    parser.add_argument('--learning_rate', type=float, default=0.01, help='Learning rate')
     parser.add_argument('--momentum', type=float, default=0.9, help='Momentum for SGD optimizer')
-    parser.add_argument('--activation', type=str, default='relu', help='Activation function to use')
     parser.add_argument('--seed', type=int, default=42, help='Random seed for reproducibility')
 
     args = parser.parse_args()
