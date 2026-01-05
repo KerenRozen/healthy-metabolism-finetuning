@@ -38,6 +38,14 @@ To finetune the Healthy-Metabolism models, your CSV files must follow the **same
 
 The script below converts CSV files into numpy matrices (`x_*.npy`, `y_*.npy`):
 
+First, check the available arguments:
+
+```bash
+python example_data/generate_multivariate_timeseries.py --help
+```
+
+Then run (example):
+
 ```bash
 python example_data/generate_multivariate_timeseries.py \
     --data_dir example_data/
@@ -52,15 +60,23 @@ You may adapt this script if your dataset uses a different layout.
 The directory `pretrained_models/` contains four Healthy-Metabolism backbones:
 
 - `ApoB_FCN.keras`
-- `ApoB_ResNet.keras`
-- `HbA1c_FCN.keras`
-- `HbA1c_ResNet.keras`
+  - `ApoB_ResNet.keras`
+  - `HbA1c_FCN.keras`
+  - `HbA1c_ResNet.keras`
 
 Each can be finetuned on a new clinical or biological endpoint.
 
 ---
 
 ## 3. Finetuning a Model
+
+First, check the available arguments:
+  
+```bash
+python fine_tune_healthy_model.py --help
+```
+
+Then run the finetuning script with your data and chosen pretrained model.
 
 Example:
 
@@ -70,7 +86,9 @@ python fine_tune_healthy_model.py \
     --pre_trained_model_path pretrained_models/HbA1c_FCN.keras \
     --method output_head
 ```    
-    
+
+The script writes logs to <output_dir>/train.log by default. If --log_path is set, logs are written to <log_path>/train.log.
+
 ## License
 
 This project is released under the MIT License.
